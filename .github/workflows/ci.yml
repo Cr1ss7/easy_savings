@@ -1,0 +1,100 @@
+# Integración continua (CLAUDE.md §3: cadena de suministro, OWASP A03).
+# Todas las acciones de terceros van fijadas a un SHA de commit completo;
+# Dependabot (ver .github/dependabot.yml) las actualiza y mantiene el comentario de versión.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Mínimo privilegio: el GITHUB_TOKEN solo puede leer el repositorio.
+permissions:
+  contents: read
+
+# Cancela ejecuciones anteriores de la misma rama/PR para no gastar minutos.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  calidad:
+    name: Lint, tipos, formato, pruebas, auditoría y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Valores públicos de relleno solo para compilar: en CI no se usan secretos.
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder_000000000000
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No dejar el token guardado en .git/config para los pasos siguientes.
+          persist-credentials: false
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      # Instalación reproducible desde el lockfile versionado.
+      - name: Instalar dependencias
+        run: npm ci
+
+      # Falla el pipeline si hay vulnerabilidades altas o críticas.
+      - name: Auditar dependencias
+        run: npm audit --audit-level=high
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Comprobar formato
+        run: npm run format:check
+
+      # Genera los tipos de rutas (PageProps, next-env.d.ts) que necesita tsc.
+      - name: Generar tipos de Next.js
+        run: npx next typegen
+
+      - name: Comprobar tipos
+        run: npm run typecheck
+
+      - name: Pruebas unitarias
+        run: npm test
+
+      - name: Build de producción
+        run: npm run build
+
+  base-de-datos:
+    name: Pruebas de base de datos (pgTAP + integración RLS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      # Incluye la CLI de Supabase (devDependency), así que no hace falta otra acción.
+      - name: Instalar dependencias
+        run: npm ci
+
+      # Supabase local en Docker; aplica las migraciones de supabase/migrations.
+      - name: Iniciar Supabase local
+        run: npm run db:start
+
+      # Políticas RLS y esquema verificados con pgTAP (supabase/tests).
+      - name: Pruebas pgTAP
+        run: npm run db:test
+
+      # Las llaves salen de `supabase status` (instancia local), nunca de secretos.
+      - name: Pruebas de integración
+        run: npm run test:integration

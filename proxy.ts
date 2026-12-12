@@ -1,0 +1,81 @@
+import type { NextRequest } from "next/server";
+
+import { MFA_CHALLENGE_PATH, MFA_ENROLL_PATH, mfaPath } from "@/lib/auth/mfa";
+import { redirectWithSession, updateSession } from "@/lib/supabase/proxy";
+
+/**
+ * Proxy (antes "middleware"). Se ejecuta antes de cada ruta.
+ *
+ *  - Deniega por defecto: sin sesión, todo redirige a /login excepto las rutas
+ *    públicas de abajo.
+ *  - MFA obligatorio: sin MFA configurado → /mfa/configurar; configurado pero
+ *    sin verificar en esta sesión → /mfa.
+ *  - Refresca la sesión de Supabase y aplica la CSP con nonce.
+ *
+ * ⚠️ El proxy es solo la PRIMERA barrera (ha tenido bypass en el pasado). Cada
+ * página privada, Server Action y Route Handler vuelve a verificar la sesión con
+ * requireUser()/getUser(), y RLS en Postgres exige AAL2 como última defensa.
+ */
+
+/** Rutas accesibles sin sesión. */
+const PUBLIC_PATHS = ["/login", "/registro", "/recuperar", "/auth/confirm"];
+/** Rutas que no tienen sentido con sesión iniciada. */
+const GUEST_ONLY_PATHS = ["/login", "/registro", "/recuperar"];
+
+const matches = (pathname: string, paths: string[]) =>
+  paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+
+export async function proxy(request: NextRequest) {
+  const { response, userId, mfa } = await updateSession(request);
+  const { pathname, search } = request.nextUrl;
+  const here = `${pathname}${search}`;
+
+  if (!userId) {
+    if (matches(pathname, PUBLIC_PATHS)) return response;
+    return redirectWithSession(
+      request,
+      response,
+      "/login",
+      here !== "/" ? { next: here } : undefined,
+    );
+  }
+
+  if (mfa !== "verified") {
+    const target = mfaPath(mfa);
+    if (pathname === target || pathname === "/auth/confirm") return response;
+    const isMfaPage = pathname === MFA_CHALLENGE_PATH || pathname === MFA_ENROLL_PATH;
+    return redirectWithSession(
+      request,
+      response,
+      target,
+      here !== "/" && !isMfaPage && !matches(pathname, GUEST_ONLY_PATHS)
+        ? { next: here }
+        : undefined,
+    );
+  }
+
+  if (
+    matches(pathname, GUEST_ONLY_PATHS) ||
+    pathname === MFA_CHALLENGE_PATH ||
+    pathname === MFA_ENROLL_PATH
+  ) {
+    return redirectWithSession(request, response, "/");
+  }
+
+  return response;
+}
+
+export const config = {
+  matcher: [
+    {
+      // Todo excepto estáticos, imágenes optimizadas y archivos públicos.
+      source:
+        "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)",
+      // Los prefetch no necesitan nonce ni refresco de sesión.
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+  ],
+};

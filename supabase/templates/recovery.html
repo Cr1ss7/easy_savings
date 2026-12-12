@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+  <body style="font-family: Arial, Helvetica, sans-serif; color: #171717; line-height: 1.5">
+    <h2>Restablece tu contraseña</h2>
+    <p>Recibimos una solicitud para restablecer la contraseña de tu cuenta de Mis Finanzas.</p>
+    <p>
+      <a
+        href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/actualizar-contrasena"
+        style="
+          display: inline-block;
+          padding: 10px 18px;
+          background: #171717;
+          color: #ffffff;
+          border-radius: 8px;
+          text-decoration: none;
+        "
+        >Crear una nueva contraseña</a
+      >
+    </p>
+    <p style="font-size: 13px; color: #555">
+      El enlace caduca en 1 hora y solo puede usarse una vez. Si no lo solicitaste, ignora este
+      correo: tu contraseña no cambiará.
+    </p>
+  </body>
+</html>

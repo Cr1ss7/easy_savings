@@ -1,0 +1,49 @@
+# Análisis estático de seguridad con GitHub CodeQL (CLAUDE.md §3, OWASP A03).
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Cada lunes a las 06:00 UTC, para detectar consultas nuevas sobre código sin cambios.
+    - cron: "0 6 * * 1"
+
+# Mínimo privilegio por defecto; el job amplía solo lo que necesita.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analizar:
+    name: Analizar (javascript-typescript)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Necesario para leer el estado del workflow en repositorios privados.
+      actions: read
+      # Necesario para subir los resultados a la pestaña Security.
+      security-events: write
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Inicializar CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: javascript-typescript
+          # JS/TS no necesita compilación para el análisis.
+          build-mode: none
+          # App de alto riesgo: incluye las consultas de seguridad ampliadas.
+          queries: security-extended
+
+      - name: Ejecutar el análisis
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:javascript-typescript
