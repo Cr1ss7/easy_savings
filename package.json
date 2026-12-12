@@ -42,7 +42,7 @@
     "@types/node": "^22.20.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^9",
+    "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "eslint-config-prettier": "^10.1.9",
     "prettier": "^3.10.1",
