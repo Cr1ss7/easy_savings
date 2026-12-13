@@ -20,7 +20,8 @@
     "test": "vitest run --project unit",
     "test:watch": "vitest --project unit",
     "test:integration": "node scripts/test-integration.mjs",
-    "test:security": "node scripts/security-smoke.mjs"
+    "test:security": "node scripts/security-smoke.mjs",
+    "test:e2e": "node --env-file-if-exists=.env.production.local tests/e2e/password-recovery.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

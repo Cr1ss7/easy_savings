@@ -200,6 +200,11 @@ jobs:
       - name: Pruebas de seguridad propias
         run: node scripts/security-smoke.mjs http://localhost:3000 "$(sed -n 's/^NEXT_PUBLIC_SUPABASE_URL=//p' .env.production.local)"
 
+      # Flujo completo de "¿Olvidaste tu contraseña?": correo (Mailpit) → /auth/confirm
+      # → MFA → nueva contraseña. Usa las llaves de la instancia local y efímera.
+      - name: E2E de recuperación de contraseña
+        run: npm run test:e2e
+
       # OWASP ZAP baseline (pasivo): cabeceras, cookies, divulgación de información…
       # Reglas y excepciones justificadas en .zap/rules.tsv. Falla con cualquier WARN o FAIL.
       - name: OWASP ZAP baseline

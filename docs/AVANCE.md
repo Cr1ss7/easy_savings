@@ -48,6 +48,18 @@ Después de la fase 8:
   `https://easy-savings.vercel.app`, Redirect URL exacta `/auth/confirm`, mínimo de 15 caracteres y
   reautenticación al cambiar la contraseña. **Pendiente:** las plantillas de la app, porque el plan
   gratuito no permite cambiarlas con el correo por defecto de Supabase (hace falta SMTP propio).
+- **Recuperación de contraseña validada** (12-dic-2026). En producción, con la plantilla por defecto
+  de Supabase, el primer clic en el enlace gasta el token y lleva a `/?code=…`, que la app no usa
+  (acabas en `/login`). Un segundo clic, o un correo anterior, devuelve `error_code=otp_expired`.
+  Cambios:
+  - El proxy traduce los errores de enlace de Supabase (`?error_code=…`) a
+    `/login?aviso=enlace` ("El enlace no es válido o ya caducó. Solicita uno nuevo.") en lugar de
+    reenviarlos en `next`.
+  - Nueva prueba E2E `tests/e2e/password-recovery.mjs` (en el job `dast` del pipeline): con las
+    plantillas de la app, el flujo completo funciona en 11 pasos (`/recuperar` → correo → botón en
+    `/auth/confirm` → MFA → formulario de nueva contraseña → la nueva sirve, la vieja no → el enlace
+    usado ya no sirve).
+  - En producción funcionará igual en cuanto haya SMTP propio y se apliquen las plantillas (§5, paso 1).
 
 ## 3. Calidad y pruebas (última ejecución local)
 
@@ -56,7 +68,8 @@ Después de la fase 8:
 | Pruebas unitarias (Vitest)                     | 850 ✅               |
 | Pruebas de BD (pgTAP: RLS, MFA, reglas, límites) | 235 ✅             |
 | Integración A vs B por API real                | 78 ✅                |
-| Pruebas de seguridad de caja negra (`npm run test:security`) | 55/55 ✅ |
+| Pruebas de seguridad de caja negra (`npm run test:security`) | 56/56 ✅ |
+| E2E recuperación de contraseña (`npm run test:e2e`) | 11/11 ✅ |
 | OWASP ZAP baseline                             | 0 avisos, 0 fallos ✅ |
 | Semgrep / zizmor / gitleaks / `npm audit`      | 0 hallazgos ✅       |
 | Lint, formato, tipos, build                    | ✅                   |
@@ -103,8 +116,9 @@ Después de la fase 8:
 
    Comprueba que pasan los 8 checks (CI ×2, CodeQL, Seguridad ×5) antes de fusionar.
 
-3. **Protección en GitHub** (_Settings_): _Code security_ → Dependabot alerts, Secret scanning y Push
-   protection; _Branches_ → regla para `main` que exija los 8 checks y bloquee el force push. No actives
+3. **Protección en GitHub** (_Settings_): _Advanced Security_ (o _Code security_) → **Dependency
+   graph** (sin él falla el paso "Revisión de dependencias del PR" con `Forbidden`), Dependabot alerts,
+   Secret scanning y Push protection; _Branches_ → regla para `main` que exija los 8 checks y bloquee el force push. No actives
    el _default setup_ de CodeQL.
 4. **Supabase en producción (panel):** Security Advisor sin alertas; _Enforce SSL_; _Network
    Restrictions_; _Exposed schemas_ solo `public`. (URLs, contraseñas, proveedores y TOTP ya los
