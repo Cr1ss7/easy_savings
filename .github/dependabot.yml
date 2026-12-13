@@ -1,4 +1,9 @@
 # Actualizaciones automáticas de dependencias (CLAUDE.md §3: cadena de suministro).
+#
+# cooldown: Dependabot espera unos días antes de proponer una versión recién
+# publicada. Los paquetes maliciosos (cuentas de mantenedores robadas) suelen
+# detectarse y retirarse en horas o pocos días. Las actualizaciones de
+# SEGURIDAD (avisos de GitHub) no esperan: llegan de inmediato.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -6,8 +11,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
     groups:
-      # Parches de seguridad de Next/React juntos para desplegarlos rápido.
+      # Next/React juntos para desplegarlos rápido.
       framework:
         patterns: ["next", "react", "react-dom", "eslint-config-next"]
       supabase:
@@ -16,3 +24,5 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7

@@ -3,9 +3,8 @@
 Presupuesto mensual personal (previsto vs. real) y educación financiera.
 Next.js 16 (App Router) + TypeScript + Tailwind + shadcn/ui · Supabase (PostgreSQL + Auth + RLS).
 
-> Estado: **Fase 8 lista para validar** (despliegue en Vercel y guía de migración a AWS). Fases 1–7:
-> base de datos, RLS, autenticación con MFA obligatorio, cálculos, editor con autoguardado,
-> dashboard, historial, educación financiera e importar/exportar Excel.
+> Estado: **Fases 1–8 completas y desplegadas en Vercel.** Avance detallado, decisiones y siguientes
+> pasos en [`docs/AVANCE.md`](docs/AVANCE.md).
 
 ## Requisitos
 
@@ -71,7 +70,23 @@ select tablename, rowsecurity from pg_tables where schemaname = 'public';
 
 ### Ajustes en el panel de Supabase (producción)
 
-`supabase/config.jsonc` solo configura el entorno local. En el panel de tu proyecto:
+`supabase/config.jsonc` solo configura el entorno local. Para producción hay un script que aplica la
+configuración de Auth desde el repositorio (URL del sitio, Redirect URLs exactas, plantillas de
+`supabase/templates/`, contraseña mínima de 15, reautenticación, solo Email y TOTP) mediante la API de
+administración de Supabase. Por defecto **solo muestra las diferencias**:
+
+```bash
+npx supabase login                                               # una vez
+npm run auth:config -- https://easy-savings.vercel.app           # ver diferencias
+npm run auth:config -- https://easy-savings.vercel.app --aplicar # aplicar
+```
+
+> ⚠️ En el **plan gratuito**, Supabase no permite cambiar las plantillas de correo mientras uses su
+> correo por defecto (la API responde `entitlement_required`). Configura primero un **SMTP propio**
+> (ver más abajo) o usa `--sin-plantillas` para aplicar el resto. Sin las plantillas de la app, la
+> recuperación de contraseña no llega a `/actualizar-contrasena`.
+
+Lo que el script no cubre se configura en el panel de tu proyecto:
 
 **Authentication → Sign In / Providers**
 - **Email:** activa _Confirm email_ y _Secure password change_. Activa _Secure email change_.
@@ -92,8 +107,22 @@ select tablename, rowsecurity from pg_tables where schemaname = 'public';
 `email_change.html` → _Change email address_. Los enlaces usan `{{ .TokenHash }}`.
 
 > ⚠️ El correo por defecto de Supabase solo envía a miembros de tu organización y unos pocos por
-> hora. Antes de abrir la app a otras personas configura un SMTP propio (p. ej. Resend) en
+> hora, y en el plan gratuito no deja usar las plantillas de la app. Configura un SMTP propio en
 > _Authentication → Emails → SMTP Settings_.
+
+**SMTP propio** (elige una opción):
+
+- **Sin dominio propio: Gmail dedicado.** Crea una cuenta de Gmail **solo para la app** (no la
+  personal: la contraseña de aplicación da acceso a ese buzón). Activa la verificación en dos pasos y
+  crea una _contraseña de aplicación_ en <https://myaccount.google.com/apppasswords>. En Supabase:
+  host `smtp.gmail.com`, puerto `465`, usuario y remitente = esa cuenta, contraseña = la de
+  aplicación (16 letras), nombre del remitente `Mis Finanzas`. Gmail permite ~500 correos/día.
+- **Con dominio propio: Resend** (gratis, 3 000 correos/mes). Verifica el dominio (registros SPF y
+  DKIM) y usa host `smtp.resend.com`, puerto `465`, usuario `resend`, contraseña = API key de
+  Resend, remitente `no-reply@<tu-dominio>`. Mejor entregabilidad y no expone ningún buzón.
+
+La contraseña del SMTP se escribe **solo en el panel de Supabase** (nunca en el repositorio ni en
+Vercel). Después aplica las plantillas: `npm run auth:config -- https://<tu-dominio> --aplicar`.
 
 **Project Settings → Data API:** en _Exposed schemas_ deja solo `public` (quita `graphql_public`).
 
@@ -341,11 +370,13 @@ producción solo en _Production_ y mantén activada la _Deployment Protection_ d
 
 ### 3. Conectar Supabase con la URL de producción
 
-En Supabase → _Authentication → URL Configuration_:
+`npm run auth:config -- https://<tu-dominio> --aplicar` (ver "Ajustes en el panel de Supabase") fija:
 
 - _Site URL_: `https://<tu-dominio>` (los correos de verificación y recuperación apuntan aquí).
-- _Redirect URLs_ (exactas): `https://<tu-dominio>/auth/confirm` y, para desarrollo,
-  `http://localhost:3000/auth/confirm`.
+- _Redirect URLs_ (exacta): `https://<tu-dominio>/auth/confirm`.
+
+Como hay un solo proyecto de Supabase, los correos que pidas desde `npm run dev` también enlazan a
+producción. Para probar correos en local usa el Supabase local (Mailpit, `npm run db:start`).
 
 Endurecimiento extra recomendado:
 
@@ -401,6 +432,41 @@ o críticas), lint, formato, tipos, pruebas unitarias, build y un job con Supaba
 pruebas pgTAP y de integración A-vs-B. `codeql.yml`: análisis CodeQL (`security-extended`). Todas las
 acciones están fijadas por SHA. En GitHub activa además **secret scanning** y **push protection**
 (Settings → Code security).
+
+### Pipeline de seguridad
+
+`.github/workflows/security.yml` corre en cada PR, en cada push a `main`, cada lunes (para detectar
+vulnerabilidades nuevas sin cambios de código) y a mano (_Actions → Seguridad → Run workflow_).
+
+| Job            | Herramienta                                  | Qué valida                                                                      |
+| -------------- | -------------------------------------------- | ------------------------------------------------------------------------------- |
+| `secretos`     | gitleaks                                     | Ningún secreto en **todo** el historial de git                                  |
+| `dependencias` | `npm audit` + Dependency Review              | Sin vulnerabilidades altas/críticas; en PRs, ninguna dependencia nueva vulnerable (≥ moderada) ni con licencia GPL/AGPL/SSPL |
+| `sast`         | Semgrep (OWASP Top 10, Next.js, React, TS, secretos) | Patrones inseguros en el código (además de CodeQL)                      |
+| `workflows`    | zizmor                                       | Los propios workflows: acciones sin fijar, permisos, inyección de plantillas…   |
+| `dast`         | `scripts/security-smoke.mjs` + OWASP ZAP baseline | La app compilada en modo producción contra Supabase local: cabeceras, CSP con nonce, denegación por defecto, bypass del middleware, CORS, source maps, archivos sensibles |
+
+Los resultados de gitleaks y Semgrep aparecen en _Security → Code scanning_; el informe de ZAP queda
+como artefacto del workflow. ZAP falla con **cualquier** alerta, salvo las excepciones revisadas y
+justificadas una por una en [`.zap/rules.tsv`](.zap/rules.tsv). En _Settings → Code security_ **no**
+actives el _default setup_ de CodeQL: el repositorio usa su propio `codeql.yml` y ambos chocan. Junto con el job `base-de-datos` de la CI (RLS: A no puede leer, editar ni
+borrar datos de B, por SQL y por API) cubren los controles de `CLAUDE.md`.
+
+Para correr las pruebas dinámicas propias en local, con la app levantada en modo producción:
+
+```bash
+npm run build && npm start                     # en otra terminal
+npm run test:security -- http://localhost:3000 <url-de-supabase>
+```
+
+**Versiones fijadas a mano** (Dependabot no las actualiza; revísalas cada pocos meses):
+`GITLEAKS_VERSION` + `GITLEAKS_SHA256` (de `gitleaks_<v>_checksums.txt` de la release),
+`SEMGREP_IMAGE`, `ZAP_IMAGE` (con su digest `@sha256:`, que obtienes con `docker pull` + `docker
+image inspect`) y `ZIZMOR_VERSION`, en el bloque `env:` de `security.yml`.
+
+`npm audit signatures` (verificación de firmas del registro) no está en el pipeline: hoy falla por una
+respuesta inválida del propio registro de npm para un paquete (`@typescript-eslint/parser`), lo que
+dejaría el job siempre en rojo. Pruébalo de nuevo más adelante.
 
 ## Cálculos (igual que el Excel)
 

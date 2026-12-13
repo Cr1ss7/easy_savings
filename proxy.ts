@@ -68,9 +68,10 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      // Todo excepto estáticos, imágenes optimizadas y archivos públicos.
+      // Todo excepto estáticos, imágenes optimizadas, robots.txt e imágenes públicas.
+      // Otros .txt/.xml SÍ pasan por el proxy (sin sesión → /login, con CSP).
       source:
-        "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)",
+        "/((?!_next/static|_next/image|favicon.ico|robots.txt$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
       // Los prefetch no necesitan nonce ni refresco de sesión.
       missing: [
         { type: "header", key: "next-router-prefetch" },

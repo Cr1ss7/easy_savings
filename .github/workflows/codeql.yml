@@ -25,9 +25,9 @@ jobs:
     permissions:
       contents: read
       # Necesario para leer el estado del workflow en repositorios privados.
-      actions: read
+      actions: read # leer el estado del workflow (repos privados)
       # Necesario para subir los resultados a la pestaña Security.
-      security-events: write
+      security-events: write # subir el SARIF a Security → Code scanning
     steps:
       - name: Descargar el código
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
 
       - name: Inicializar CodeQL
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: javascript-typescript
           # JS/TS no necesita compilación para el análisis.
@@ -44,6 +44,6 @@ jobs:
           queries: security-extended
 
       - name: Ejecutar el análisis
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: /language:javascript-typescript
