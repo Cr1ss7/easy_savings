@@ -1,0 +1,9 @@
+# Reglas de OWASP ZAP baseline para security.yml (formato: id<TAB>acción<TAB>motivo).
+# Cualquier alerta que NO esté aquí como IGNORE hace fallar el pipeline (WARN o FAIL).
+# Cada excepción está revisada y justificada; revísalas si cambia la arquitectura.
+10031	IGNORE	(Falso positivo: refleja los campos ocultos internos de las Server Actions de Next.js ($ACTION_KEY); React escapa los atributos. Cubierto por la prueba activa de XSS reflejado de scripts/security-smoke.mjs)
+10049	IGNORE	(Informativa: las páginas privadas NO deben ser almacenables en caché; es lo deseado)
+10055	IGNORE	(Riesgo aceptado: style-src unsafe-inline lo exigen los atributos style de Base UI y Recharts; script-src es estricto con nonce, que es lo que exige CLAUDE.md)
+10109	IGNORE	(Informativa: solo indica que es una aplicación moderna con JavaScript)
+10111	IGNORE	(Informativa: identifica el formulario de login; no es una vulnerabilidad)
+10202	IGNORE	(Las Server Actions de Next.js rechazan peticiones cuyo Origin no coincide con el Host, y las cookies de sesión son SameSite=Lax; no usan tokens anti-CSRF clásicos)

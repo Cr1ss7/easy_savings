@@ -91,5 +91,7 @@ export function redirectWithSession(
     const value = from.headers.get(header);
     if (value) redirect.headers.set(header, value);
   }
+  // Cuerpo vacío, pero con tipo explícito (junto con nosniff, nada que adivinar).
+  redirect.headers.set("Content-Type", "text/plain; charset=utf-8");
   return redirect;
 }

@@ -16,9 +16,11 @@
     "db:test": "supabase test db",
     "db:types": "supabase gen types typescript --local --schema public > lib/db/database.types.ts && prettier --write lib/db/database.types.ts",
     "db:push": "supabase db push --remote",
+    "auth:config": "node scripts/supabase-auth-config.mjs",
     "test": "vitest run --project unit",
     "test:watch": "vitest --project unit",
-    "test:integration": "node scripts/test-integration.mjs"
+    "test:integration": "node scripts/test-integration.mjs",
+    "test:security": "node scripts/security-smoke.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
