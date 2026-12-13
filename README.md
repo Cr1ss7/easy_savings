@@ -444,19 +444,24 @@ vulnerabilidades nuevas sin cambios de código) y a mano (_Actions → Seguridad
 | `dependencias` | `npm audit` + Dependency Review              | Sin vulnerabilidades altas/críticas; en PRs, ninguna dependencia nueva vulnerable (≥ moderada) ni con licencia GPL/AGPL/SSPL |
 | `sast`         | Semgrep (OWASP Top 10, Next.js, React, TS, secretos) | Patrones inseguros en el código (además de CodeQL)                      |
 | `workflows`    | zizmor                                       | Los propios workflows: acciones sin fijar, permisos, inyección de plantillas…   |
-| `dast`         | `scripts/security-smoke.mjs` + OWASP ZAP baseline | La app compilada en modo producción contra Supabase local: cabeceras, CSP con nonce, denegación por defecto, bypass del middleware, CORS, source maps, archivos sensibles |
+| `dast`         | `scripts/security-smoke.mjs` + `tests/e2e/password-recovery.mjs` + OWASP ZAP baseline | La app compilada en modo producción contra Supabase local: cabeceras, CSP con nonce, denegación por defecto, bypass del middleware, CORS, source maps, archivos sensibles, enlaces de correo caducados, y el flujo completo de recuperación de contraseña (correo → `/auth/confirm` → MFA → nueva contraseña) |
 
 Los resultados de gitleaks y Semgrep aparecen en _Security → Code scanning_; el informe de ZAP queda
 como artefacto del workflow. ZAP falla con **cualquier** alerta, salvo las excepciones revisadas y
 justificadas una por una en [`.zap/rules.tsv`](.zap/rules.tsv). En _Settings → Code security_ **no**
-actives el _default setup_ de CodeQL: el repositorio usa su propio `codeql.yml` y ambos chocan. Junto con el job `base-de-datos` de la CI (RLS: A no puede leer, editar ni
+actives el _default setup_ de CodeQL: el repositorio usa su propio `codeql.yml` y ambos chocan. **Sí**
+activa el _Dependency graph_: la revisión de dependencias de los PRs lo necesita (sin él falla con
+`Forbidden`). Junto con el job `base-de-datos` de la CI (RLS: A no puede leer, editar ni
 borrar datos de B, por SQL y por API) cubren los controles de `CLAUDE.md`.
 
-Para correr las pruebas dinámicas propias en local, con la app levantada en modo producción:
+Para correr las pruebas dinámicas propias en local, con la app levantada en modo producción **contra
+Supabase local** (`npm run db:start`; copia en `.env.production.local` la URL y las llaves de
+`npx supabase status`, y bórralo al terminar):
 
 ```bash
-npm run build && npm start                     # en otra terminal
-npm run test:security -- http://localhost:3000 <url-de-supabase>
+npm run build && npm start                     # en otra terminal (puerto 3000 = Site URL local)
+npm run test:security -- http://localhost:3000 http://127.0.0.1:54321
+npm run test:e2e                               # lee .env.production.local
 ```
 
 **Versiones fijadas a mano** (Dependabot no las actualiza; revísalas cada pocos meses):

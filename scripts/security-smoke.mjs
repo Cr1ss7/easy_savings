@@ -136,6 +136,19 @@ for (const path of privatePaths) {
   check(`Sin sesión, GET ${path} → /login`, redirectsToLogin(res), `status ${res.status}`);
 }
 
+// Enlace de correo caducado: Supabase redirige con ?error_code=…; la app muestra su aviso.
+const expired = await req(
+  "/?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired",
+);
+const expiredTo = new URL(expired.headers.get("location") ?? "/", base);
+check(
+  "Enlace caducado → /login?aviso=enlace (sin reenviar el error)",
+  expiredTo.pathname === "/login" &&
+    expiredTo.searchParams.get("aviso") === "enlace" &&
+    !expiredTo.searchParams.has("next"),
+  `${expired.status} → ${expiredTo.pathname}${expiredTo.search}`,
+);
+
 const postExport = await req("/exportar", { method: "POST" });
 check(
   "Sin sesión, POST /exportar → /login",

@@ -27,8 +27,17 @@ const matches = (pathname: string, paths: string[]) =>
 
 export async function proxy(request: NextRequest) {
   const { response, userId, mfa } = await updateSession(request);
-  const { pathname, search } = request.nextUrl;
+  const { pathname, search, searchParams } = request.nextUrl;
   const here = `${pathname}${search}`;
+
+  // Supabase devuelve los fallos de los enlaces de correo (otp_expired,
+  // access_denied…) como parámetros en la URL del sitio. Se traducen a un aviso
+  // propio y se descartan (no se reenvían en `next` ni se muestran tal cual).
+  if (searchParams.has("error_code")) {
+    return userId
+      ? redirectWithSession(request, response, "/")
+      : redirectWithSession(request, response, "/login", { aviso: "enlace" });
+  }
 
   if (!userId) {
     if (matches(pathname, PUBLIC_PATHS)) return response;

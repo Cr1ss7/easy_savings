@@ -29,7 +29,14 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ["lib/supabase/**", "lib/repositories/**", "lib/auth/**", "tests/integration/**"],
+    // Las pruebas preparan usuarios y datos directamente contra Supabase LOCAL.
+    files: [
+      "lib/supabase/**",
+      "lib/repositories/**",
+      "lib/auth/**",
+      "tests/integration/**",
+      "tests/e2e/**",
+    ],
     rules: { "no-restricted-imports": "off" },
   },
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "lib/db/database.types.ts"]),
