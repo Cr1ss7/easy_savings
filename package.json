@@ -24,7 +24,7 @@
     "test:e2e": "node --env-file-if-exists=.env.production.local tests/e2e/password-recovery.mjs"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.2",
     "class-variance-authority": "^0.7.1",
